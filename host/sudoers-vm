@@ -1,0 +1,3 @@
+Defaults:%vmusers !requiretty
+Defaults:%vmusers env_keep += "PARTITION_CMD TERM"
+%vmusers ALL=(root) NOPASSWD:SETENV: /usr/local/sbin/partition-vm-enter

@@ -1,0 +1,16 @@
+[Unit]
+Description=Server Partition Multi-Tenant VM Control Plane & Shared Tunnel Proxy
+After=network.target docker.service partition-net-guard.service
+Wants=partition-net-guard.service
+
+[Service]
+Type=simple
+User=root
+WorkingDirectory=/opt/server-partition/backend
+EnvironmentFile=-/etc/server-partition/config.env
+ExecStart=/opt/server-partition/venv/bin/uvicorn app:app --host 127.0.0.1 --port 8095 --proxy-headers --forwarded-allow-ips="127.0.0.1"
+Restart=always
+RestartSec=3s
+
+[Install]
+WantedBy=multi-user.target

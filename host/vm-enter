@@ -1,0 +1,149 @@
+#!/usr/bin/env python3
+"""
+Root-only gateway invoked via sudo from /usr/local/sbin/partition-vm-shell.
+Validates SUDO_USER against /etc/server-partition/state.json and execs directly into
+ONLY that user's isolated Docker VM partition (never drops to host shell).
+"""
+import json
+import os
+import subprocess
+import sys
+import time
+
+STATE_PATH = "/etc/server-partition/state.json"
+
+
+def fail(msg: str, code: int = 1):
+    sys.stderr.write(f"\r\n[Server Partition] {msg}\r\n")
+    sys.stderr.flush()
+    sys.exit(code)
+
+
+def main():
+    user = os.environ.get("SUDO_USER", "").strip()
+    if not user or user == "root":
+        fail("Direct invocation is restricted to tenant VM accounts.")
+
+    if not os.path.exists(STATE_PATH):
+        fail("VM registry is not initialized yet.")
+
+    try:
+        with open(STATE_PATH, "r", encoding="utf-8") as f:
+            state = json.load(f)
+    except Exception:
+        fail("Unable to read VM registry.")
+
+    target_vm = None
+    for vm in state.get("vms", {}).values():
+        if vm.get("username") == user:
+            target_vm = vm
+            break
+
+    if not target_vm:
+        fail("No active VM partition is assigned to this username.")
+
+    exp = target_vm.get("expires_at")
+    if exp and int(time.time()) >= int(exp):
+        exp_str = time.strftime("%Y-%m-%d %H:%M UTC", time.gmtime(int(exp)))
+        fail(f"Access blocked: Your VM partition expired on {exp_str}. Contact Super Admin to renew.")
+
+    if target_vm.get("admin_stopped"):
+        fail("Your VM partition is currently stopped by the Super Admin.")
+
+    container = target_vm.get("container_name")
+    vm_id = target_vm.get("id")
+    port_specs = target_vm.get("port_specs_iptables", "")
+
+    if not container or not vm_id:
+        fail("VM partition container is not provisioned yet.")
+
+    # Check if container is running; auto-start if needed (e.g. post-reboot)
+    res = subprocess.run(
+        ["/usr/bin/docker", "inspect", "-f", "{{.State.Running}}", container],
+        capture_output=True,
+        text=True,
+    )
+    if res.returncode != 0:
+        fail("VM container does not exist on host. Contact administrator.")
+
+    if res.stdout.strip() != "true":
+        vm_dir = f"/srv/partition-vms/{vm_id}"
+        disk_img = f"{vm_dir}/disk.img"
+        home_mnt = f"{vm_dir}/home"
+        if os.path.exists(disk_img) and os.path.isdir(home_mnt):
+            mp = subprocess.run(["/usr/bin/mountpoint", "-q", home_mnt])
+            if mp.returncode != 0:
+                subprocess.run(["/usr/bin/mount", "-o", "loop", disk_img, home_mnt], check=False)
+        start_res = subprocess.run(["/usr/bin/docker", "start", container], capture_output=True, text=True)
+        if start_res.returncode != 0:
+            fail("Failed to start VM container.")
+        subprocess.run(
+            ["/usr/local/sbin/partition-port-guard.sh", container, port_specs],
+            check=False,
+        )
+
+    cmd = os.environ.get("PARTITION_CMD", "").strip()
+    term = os.environ.get("TERM", "xterm-256color") or "xterm-256color"
+    home_dir = f"/home/{user}"
+
+    # Handle SFTP subsystem (WinSCP, FileZilla, sftp CLI)
+    if cmd in ("internal-sftp", "/usr/lib/openssh/sftp-server") or cmd.startswith("/usr/lib/openssh/sftp-server"):
+        os.execv(
+            "/usr/bin/docker",
+            [
+                "docker",
+                "exec",
+                "-i",
+                "-u",
+                user,
+                "-w",
+                home_dir,
+                container,
+                "/usr/lib/openssh/sftp-server",
+            ],
+        )
+
+    is_tty = sys.stdin.isatty() and sys.stdout.isatty()
+    tty_flags = ["-i", "-t"] if is_tty else ["-i"]
+
+    if cmd:
+        os.execv(
+            "/usr/bin/docker",
+            [
+                "docker",
+                "exec",
+                *tty_flags,
+                "-u",
+                user,
+                "-w",
+                home_dir,
+                "-e",
+                f"TERM={term}",
+                container,
+                "/bin/bash",
+                "-c",
+                cmd,
+            ],
+        )
+    else:
+        os.execv(
+            "/usr/bin/docker",
+            [
+                "docker",
+                "exec",
+                *tty_flags,
+                "-u",
+                user,
+                "-w",
+                home_dir,
+                "-e",
+                f"TERM={term}",
+                container,
+                "/bin/bash",
+                "-l",
+            ],
+        )
+
+
+if __name__ == "__main__":
+    main()

@@ -1,0 +1,22 @@
+# Secrets & Local Runtime State (NEVER commit)
+.env
+config.env
+*.env
+!config.env.example
+state.json
+state.lock
+*.pem
+*.key
+*.crt
+*.img
+
+# Python & Virtualenv
+__pycache__/
+*.py[cod]
+venv/
+.venv/
+
+# Backups & OS artifacts
+*.bak
+.DS_Store
+Thumbs.db

@@ -1,0 +1,15 @@
+#!/bin/bash
+# Server Partition Tenant Login Shell — routes both SSH (ForceCommand/shell) and ttyd (/ubuntu/) straight into the tenant's isolated VM.
+set -e
+
+PARTITION_CMD=""
+if [ -n "${SSH_ORIGINAL_COMMAND:-}" ]; then
+    PARTITION_CMD="$SSH_ORIGINAL_COMMAND"
+elif [ "${1:-}" = "-c" ] && [ -n "${2:-}" ] && [ "${2:-}" != "/usr/local/sbin/partition-vm-shell" ]; then
+    PARTITION_CMD="$2"
+fi
+
+export PARTITION_CMD
+export TERM="${TERM:-xterm-256color}"
+
+exec /usr/bin/sudo -n --preserve-env=PARTITION_CMD,TERM /usr/local/sbin/partition-vm-enter
