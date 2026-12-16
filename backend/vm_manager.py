@@ -246,7 +246,12 @@ def parse_and_validate_ports(
     }
 
 
-def get_free_ports(count: int = 60, start_port: int = 20100, exclude_vm_id: Optional[str] = None) -> Dict[str, Any]:
+def get_free_ports(
+    count: int = 200,
+    start_port: int = 10000,
+    exclude_vm_id: Optional[str] = None,
+    search: Optional[str] = None,
+) -> Dict[str, Any]:
     """Return guaranteed-free ports excluding ALL host listening ports and ALL allocated VM ports."""
     with StateLock():
         state = _load_state_unlocked()
@@ -258,19 +263,42 @@ def get_free_ports(count: int = 60, start_port: int = 20100, exclude_vm_id: Opti
         allocated.update(vm.get("ports", []))
 
     host_listening = _get_host_listening_ports()
-    unavailable = allocated | host_listening
+    unavailable = {x for x in (allocated | host_listening) if PORT_MIN <= x <= PORT_MAX}
+    total_free_count = (PORT_MAX - PORT_MIN + 1) - len(unavailable)
 
-    p = max(PORT_MIN, min(PORT_MAX, int(start_port)))
+    q = (search or "").strip()
     free_list: List[int] = []
-    while p <= PORT_MAX and len(free_list) < count:
-        if p not in unavailable:
-            free_list.append(p)
-        p += 1
 
+    if q and q.isdigit():
+        # If user typed a full port >= PORT_MIN, jump directly around it; otherwise match prefix
+        if len(q) >= 5 and PORT_MIN <= int(q) <= PORT_MAX:
+            p = int(q)
+            while p <= PORT_MAX and len(free_list) < count:
+                if p not in unavailable:
+                    free_list.append(p)
+                p += 1
+        else:
+            for p in range(PORT_MIN, PORT_MAX + 1):
+                if p not in unavailable and str(p).startswith(q):
+                    free_list.append(p)
+                    if len(free_list) >= count:
+                        break
+    else:
+        p = max(PORT_MIN, min(PORT_MAX, int(start_port)))
+        while p <= PORT_MAX and len(free_list) < count:
+            if p not in unavailable:
+                free_list.append(p)
+            p += 1
+
+    next_start = (free_list[-1] + 1) if free_list and free_list[-1] < PORT_MAX else PORT_MIN
     return {
         "free_ports": free_list,
+        "total_free_count": total_free_count,
         "allocated_count": len(allocated),
         "host_occupied_count": len([x for x in host_listening if PORT_MIN <= x <= PORT_MAX]),
+        "range_min": PORT_MIN,
+        "range_max": PORT_MAX,
+        "next_start": next_start,
     }
 
 

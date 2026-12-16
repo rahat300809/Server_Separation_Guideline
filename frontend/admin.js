@@ -5,9 +5,26 @@ let activeExecVmId = null;
 
 // Interactive Free Port Picker state (separate for create & edit modals)
 const portState = {
-  create: { freePorts: [], selected: new Set(), nextStart: 20100, excludeVmId: null },
-  edit: { freePorts: [], selected: new Set(), nextStart: 20100, excludeVmId: null },
+  create: { freePorts: [], selected: new Set(), nextStart: 10000, excludeVmId: null, search: '', totalFree: 0 },
+  edit: { freePorts: [], selected: new Set(), nextStart: 10000, excludeVmId: null, search: '', totalFree: 0 },
 };
+
+function setInputVal(id, val) {
+  const el = document.getElementById(id);
+  if (el) {
+    el.value = val;
+    el.dispatchEvent(new Event('input'));
+  }
+}
+
+let _portSearchTimers = {};
+function searchFreePorts(scope, val) {
+  clearTimeout(_portSearchTimers[scope]);
+  _portSearchTimers[scope] = setTimeout(() => {
+    portState[scope].search = (val || '').trim();
+    fetchFreePortsFor(scope, 10000, portState[scope].excludeVmId, 0, false);
+  }, 180);
+}
 
 function formatExpiry(ts, isExpired) {
   if (!ts) return `<span style="color:var(--text-muted); font-size:11.5px;">No expiry</span>`;
@@ -21,18 +38,29 @@ function formatExpiry(ts, isExpired) {
   return `<span style="color:var(--text-secondary); font-size:11.5px;">Expires ${dateStr} (${daysLeft}d left)</span>`;
 }
 
-async function fetchFreePortsFor(scope, startPort = 20100, excludeVmId = null, autoPickCount = 0) {
+async function fetchFreePortsFor(scope, startPort = 10000, excludeVmId = null, autoPickCount = 0, append = false) {
   const st = portState[scope];
   st.excludeVmId = excludeVmId;
   const gridEl = document.getElementById(scope === 'create' ? 'cFreePortGrid' : 'eFreePortGrid');
-  gridEl.innerHTML = '<div style="grid-column:1/-1; color:var(--text-muted); font-size:12px;">Scanning unoccupied free ports...</div>';
+  const metaEl = document.getElementById(scope === 'create' ? 'cFreeTotalMeta' : 'eFreeTotalMeta');
+  if (!append) {
+    gridEl.innerHTML = '<div style="grid-column:1/-1; color:var(--text-muted); font-size:12px;">Scanning all free ports...</div>';
+  }
   try {
-    const q = new URLSearchParams({ count: '40', start_port: String(startPort) });
+    const q = new URLSearchParams({ count: '200', start_port: String(startPort) });
     if (excludeVmId) q.set('exclude_vm_id', excludeVmId);
+    if (st.search) q.set('search', st.search);
     const data = await apiFetch(`/vm/api/ports/free?${q.toString()}`);
-    st.freePorts = data.free_ports || [];
-    if (st.freePorts.length > 0) {
-      st.nextStart = st.freePorts[st.freePorts.length - 1] + 1;
+    const incoming = data.free_ports || [];
+    if (append) {
+      st.freePorts = Array.from(new Set([...st.freePorts, ...incoming])).sort((a, b) => a - b);
+    } else {
+      st.freePorts = incoming;
+    }
+    st.totalFree = data.total_free_count || st.freePorts.length;
+    st.nextStart = data.next_start || (st.freePorts.length ? st.freePorts[st.freePorts.length - 1] + 1 : 10000);
+    if (metaEl) {
+      metaEl.textContent = `${st.totalFree.toLocaleString()} free ports (${data.range_min || 10000}–${data.range_max || 44999}) · Showing ${st.freePorts.length}`;
     }
     if (autoPickCount > 0 && st.selected.size === 0) {
       st.freePorts.slice(0, autoPickCount).forEach((p) => st.selected.add(p));
@@ -89,8 +117,8 @@ function clearPickedPorts(scope) {
 
 function loadMoreFreePorts(scope) {
   const st = portState[scope];
-  const next = st.nextStart > 44900 ? 20100 : st.nextStart;
-  fetchFreePortsFor(scope, next, st.excludeVmId, 0);
+  const next = st.nextStart > 44900 ? 10000 : st.nextStart;
+  fetchFreePortsFor(scope, next, st.excludeVmId, 0, true);
 }
 
 function syncPortGridToInput(scope) {
@@ -198,10 +226,6 @@ async function refreshOverview() {
 
 function renderStats(h) {
   if (!h) return;
-  if (h.brand_name && document.getElementById('brandName')) document.getElementById('brandName').textContent = h.brand_name;
-  if (h.super_admin && document.getElementById('topAdmin')) document.getElementById('topAdmin').textContent = h.super_admin;
-  if (h.lan_ip && document.getElementById('topIp')) document.getElementById('topIp').textContent = h.lan_ip;
-  if (h.domain && document.getElementById('topDomain')) document.getElementById('topDomain').textContent = h.domain;
   const cpuPct = Math.min(100, Math.round((h.load_1m / Math.max(1, h.cpu_cores)) * 100));
   document.getElementById('statCpu').textContent = `${h.load_1m} load`;
   document.getElementById('statCpuMeta').textContent = `${h.cpu_cores} physical/vCPU cores available`;
@@ -362,8 +386,11 @@ function openCreateModal() {
   selectTunnelCard('cTunnelMode', 'shared', 'cardShared', 'cardSeparate');
   toggleCredFields();
   portState.create.selected.clear();
+  portState.create.search = '';
+  const srch = document.getElementById('cPortSearch');
+  if (srch) srch.value = '';
   openModal('createModal');
-  fetchFreePortsFor('create', 20100, null, 5);
+  fetchFreePortsFor('create', 10000, null, 5, false);
 }
 
 document.getElementById('createForm').addEventListener('submit', async (e) => {
@@ -469,9 +496,12 @@ function openEditModal(vmId) {
   document.getElementById('eTunnel').value = vm.tunnel_mode;
   document.getElementById('ePass').value = '';
   portState.edit.selected = new Set(vm.ports || []);
+  portState.edit.search = '';
+  const esrch = document.getElementById('ePortSearch');
+  if (esrch) esrch.value = '';
   syncPortGridToInput('edit');
   openModal('editModal');
-  fetchFreePortsFor('edit', 20100, vm.id, 0);
+  fetchFreePortsFor('edit', 10000, vm.id, 0, false);
 }
 
 function openRenewModal(vmId, name) {

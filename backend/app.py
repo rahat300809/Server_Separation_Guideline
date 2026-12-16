@@ -274,13 +274,14 @@ async def api_overview(_admin: str = Depends(require_admin)):
 
 @app.get("/vm/api/ports/free")
 async def api_free_ports(
-    count: int = 60,
-    start_port: int = 20100,
+    count: int = 200,
+    start_port: int = 10000,
     exclude_vm_id: Optional[str] = None,
+    search: Optional[str] = None,
     _admin: str = Depends(require_admin),
 ):
-    safe_count = max(10, min(150, count))
-    return await asyncio.to_thread(vm_manager.get_free_ports, safe_count, start_port, exclude_vm_id)
+    safe_count = max(20, min(500, count))
+    return await asyncio.to_thread(vm_manager.get_free_ports, safe_count, start_port, exclude_vm_id, search)
 
 
 @app.post("/vm/api/vms")
