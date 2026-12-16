@@ -3,37 +3,38 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>Server Partition Cloud — VM Control Plane</title>
-  <link rel="stylesheet" href="/vm/static/styles.css?v=20261217v5" />
+  <title>Veloraa × Rahat Cloud — VM Control Plane</title>
+  <link rel="stylesheet" href="/vm/static/styles.css?v=20261217v6" />
 </head>
 <body>
-  <canvas id="techBgCanvas" style="position:fixed;inset:0;z-index:0;pointer-events:none;"></canvas>
+  <div class="server-backdrop" aria-hidden="true">
+    <div class="backdrop-photo photo-light"></div>
+    <div class="backdrop-photo photo-dark"></div>
+    <div class="backdrop-veil"></div>
+  </div>
 
   <div class="app-layer">
     <header class="topbar">
       <div class="brand">
-        <div class="brand-rack-icon">
-          <svg width="20" height="20" viewBox="0 0 24 24" fill="none">
-            <rect x="3" y="3" width="18" height="6" rx="1.5" stroke="currentColor" stroke-width="1.8" style="color:var(--accent-primary)"/>
-            <rect x="3" y="10" width="18" height="6" rx="1.5" stroke="currentColor" stroke-width="1.8" style="color:var(--accent-secondary)"/>
-            <circle cx="7" cy="6" r="1" fill="#10b981"/>
-            <circle cx="10" cy="6" r="1" fill="#f59e0b"/>
-            <circle cx="7" cy="13" r="1" fill="#10b981"/>
-            <circle cx="10" cy="13" r="1" fill="#38bdf8"/>
-            <path d="M6 19H18" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" style="color:var(--text-muted)"/>
+        <div class="brand-mark">
+          <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+            <rect x="2" y="3" width="20" height="7" rx="2"/>
+            <rect x="2" y="14" width="20" height="7" rx="2"/>
+            <line x1="6" y1="6.5" x2="6.01" y2="6.5"/>
+            <line x1="6" y1="17.5" x2="6.01" y2="17.5"/>
           </svg>
         </div>
         <div>
           <div class="brand-title">
-            Server Partition Cloud <span class="brand-pill">SERVER DATACENTER</span>
+            Server Partition Cloud <span class="brand-tag">Cloud Node</span>
           </div>
-          <div class="brand-sub"><span class="hw-led"></span> Super Admin: <span class="mono" style="color: var(--accent-primary); font-weight:600;" id="topAdmin">admin</span> &middot; Node <span class="mono">YOUR_SERVER_IP</span> &middot; <span class="mono">your-domain.com</span></div>
+          <div class="brand-sub"><span class="live-dot"></span> Online &middot; <span class="mono">your-domain.com</span> &middot; Signed in as <strong id="topAdmin" style="color:var(--text-primary);">admin</strong></div>
         </div>
       </div>
       <div class="topbar-actions">
-        <a href="/ubuntu/" target="_blank" class="btn btn-secondary btn-sm">Web Terminal (/ubuntu/) &nearr;</a>
+        <a href="/ubuntu/" target="_blank" class="btn btn-secondary btn-sm">Web Terminal &nearr;</a>
         <button type="button" class="btn btn-secondary btn-sm" onclick="refreshOverview()">Refresh</button>
-        <button type="button" class="btn btn-primary btn-sm" onclick="openCreateModal()">+ New Rack Partition</button>
+        <button type="button" class="btn btn-primary btn-sm" onclick="openCreateModal()">+ Create Space</button>
         <button type="button" class="btn btn-secondary btn-sm" onclick="logout()">Sign Out</button>
         <button type="button" class="theme-toggle-btn" data-theme-toggle onclick="ServerTheme.toggle()" title="Switch Light / Dark Mode">
           <span class="theme-icon">🌙</span>
@@ -43,36 +44,40 @@
     </header>
 
     <main class="container">
-      <!-- Structured Server Node Header -->
-      <section class="node-header-bar">
+      <!-- Humanized Welcome Hero Block -->
+      <section class="welcome-block">
         <div>
-          <div class="node-eyebrow"><span class="hw-led"></span> RACK-01 &middot; MULTI-TENANT SERVER INFRASTRUCTURE</div>
-          <h1 class="node-title">Server Partition &amp; Port Isolation Console</h1>
-          <p class="node-desc">
-            Provision isolated Ubuntu 24.04 rack partitions with mandatory hard-disk quotas, strict dedicated Ethernet port locks, optional CPU/RAM limits, and automatic expiry control.
+          <div class="welcome-kicker"><span class="live-dot"></span> Personal Cloud Infrastructure</div>
+          <h1 class="welcome-title">Welcome back</h1>
+          <p class="welcome-desc">
+            Create private Ubuntu spaces for your team with dedicated storage, clean port isolation, optional CPU/RAM limits, and automatic expiry control.
           </p>
         </div>
         <div style="display:flex; gap:10px; align-items:center; flex-wrap:wrap;">
-          <button type="button" class="btn btn-primary" onclick="openCreateModal()">+ Provision New VM</button>
+          <button type="button" class="btn btn-primary" onclick="openCreateModal()">+ New Team Space</button>
         </div>
       </section>
 
-      <!-- 4-Bay Server Rack Telemetry Strip -->
+      <!-- Humanized 4-Block Server Telemetry -->
       <section class="stats-grid">
         <div class="stat-card">
-          <div class="stat-top-row">
-            <div class="stat-label">BAY-01 &middot; Host CPU</div>
-            <span class="stat-unit-tag">COMPUTE</span>
+          <div class="stat-head">
+            <span class="stat-label">Processor &amp; Load</span>
+            <div class="stat-icon">
+              <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="4" y="4" width="16" height="16" rx="2"/><rect x="9" y="9" width="6" height="6"/><path d="M9 1v3M15 1v3M9 20v3M15 20v3M20 9h3M20 14h3M1 9h3M1 14h3"/></svg>
+            </div>
           </div>
           <div class="stat-value tabular" id="statCpu">—</div>
-          <div class="stat-meta" id="statCpuMeta">Checking host cores...</div>
+          <div class="stat-meta" id="statCpuMeta">Checking processor cores...</div>
           <div class="progress-track"><div class="progress-fill" id="barCpu" style="width: 0%"></div></div>
         </div>
 
         <div class="stat-card">
-          <div class="stat-top-row">
-            <div class="stat-label">BAY-02 &middot; Physical RAM</div>
-            <span class="stat-unit-tag">MEMORY</span>
+          <div class="stat-head">
+            <span class="stat-label">Memory Available</span>
+            <div class="stat-icon">
+              <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M6 19v-3M10 19v-3M14 19v-3M18 19v-3"/><rect x="3" y="5" width="18" height="11" rx="2"/></svg>
+            </div>
           </div>
           <div class="stat-value tabular" id="statRam">—</div>
           <div class="stat-meta" id="statRamMeta">—</div>
@@ -80,9 +85,11 @@
         </div>
 
         <div class="stat-card">
-          <div class="stat-top-row">
-            <div class="stat-label">BAY-03 &middot; Host Storage</div>
-            <span class="stat-unit-tag">SSD POOL</span>
+          <div class="stat-head">
+            <span class="stat-label">Server Storage</span>
+            <div class="stat-icon">
+              <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><ellipse cx="12" cy="5" rx="9" ry="3"/><path d="M21 12c0 1.66-4 3-9 3s-9-1.34-9-3"/><path d="M3 5v14c0 1.66 4 3 9 3s9-1.34 9-3V5"/></svg>
+            </div>
           </div>
           <div class="stat-value tabular" id="statDisk">—</div>
           <div class="stat-meta" id="statDiskMeta">—</div>
@@ -90,9 +97,11 @@
         </div>
 
         <div class="stat-card">
-          <div class="stat-top-row">
-            <div class="stat-label">BAY-04 &middot; Active Blades</div>
-            <span class="stat-unit-tag">NET / PORTS</span>
+          <div class="stat-head">
+            <span class="stat-label">Team Spaces &amp; Ports</span>
+            <div class="stat-icon">
+              <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="2" y="2" width="20" height="8" rx="2"/><rect x="2" y="14" width="20" height="8" rx="2"/><line x1="6" y1="6" x2="6.01" y2="6"/><line x1="6" y1="18" x2="6.01" y2="18"/></svg>
+            </div>
           </div>
           <div class="stat-value tabular" id="statVms">—</div>
           <div class="stat-meta" id="statPortsMeta">—</div>
@@ -539,7 +548,7 @@
 
   <div id="toast" class="toast"></div>
 
-  <script src="/vm/static/tech3d.js?v=20261217v5"></script>
-  <script src="/vm/static/admin.js?v=20261217v5"></script>
+  <script src="/vm/static/tech3d.js?v=20261217v6"></script>
+  <script src="/vm/static/admin.js?v=20261217v6"></script>
 </body>
 </html>
