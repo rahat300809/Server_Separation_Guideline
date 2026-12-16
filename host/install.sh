@@ -27,9 +27,12 @@ fi
 source "$CONFIG_FILE"
 SUPER_ADMIN_USER="${SUPER_ADMIN_USER:-admin}"
 
-echo "[1/7] Installing required host utilities (acl, python3-venv)..."
+echo "[1/7] Installing required host utilities (acl, lxcfs, python3-venv)..."
 apt-get update -qq || true
-apt-get install -y -qq acl python3-venv curl
+apt-get install -y -qq acl lxcfs python3-venv curl
+systemctl enable --now lxcfs
+touch /var/lib/server-partition/empty/.hushlogin
+chmod 644 /var/lib/server-partition/empty/.hushlogin
 
 if id -u "$SUPER_ADMIN_USER" >/dev/null 2>&1; then
     setfacl -m "u:${SUPER_ADMIN_USER}:rwx" -d -m "u:${SUPER_ADMIN_USER}:rwx" /srv/partition-vms

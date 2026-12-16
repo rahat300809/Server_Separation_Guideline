@@ -416,6 +416,10 @@ def _ensure_vm_disk_mounted(vm_id: str, disk_gb: Optional[int]) -> str:
 def _configure_host_jump_user(username: str, password: Optional[str] = None):
     _ensure_host_group_and_shell()
     os.makedirs("/var/lib/server-partition/empty", mode=0o755, exist_ok=True)
+    hush_path = "/var/lib/server-partition/empty/.hushlogin"
+    if not os.path.exists(hush_path):
+        open(hush_path, "w").close()
+        os.chmod(hush_path, 0o644)
     try:
         pwd.getpwnam(username)
         subprocess.run(
@@ -487,14 +491,24 @@ def _start_or_recreate_container(vm: Dict[str, Any], password: Optional[str] = N
         "--cap-add", "SYS_CHROOT",
         "--cap-add", "AUDIT_WRITE",
         "--sysctl", "net.ipv4.ip_local_port_range=45000 65535",
-        "--tmpfs", "/tmp:rw,exec,nosuid,nodev,size=512m",
+        "--tmpfs", "/tmp:rw,exec,nosuid,nodev,size=256m",
+        "--tmpfs", "/var/tmp:rw,exec,nosuid,nodev,size=256m",
         "-v", f"{home_mnt}:/home:rw",
         "-v", f"{env_path}:/etc/partition-info.env:ro",
     ]
 
+    for proc_file in ("cpuinfo", "diskstats", "meminfo", "stat", "swaps", "uptime"):
+        lxcfs_src = f"/var/lib/lxcfs/proc/{proc_file}"
+        if os.path.exists(lxcfs_src):
+            cmd.extend(["-v", f"{lxcfs_src}:/proc/{proc_file}:ro"])
+
     if vm.get("hardware_mode", "limited") != "full":
         if vm.get("cpus") is not None:
             cmd.extend(["--cpus", str(vm["cpus"])])
+            host_cores = os.cpu_count() or 1
+            pin_count = max(1, min(host_cores, int(-(-float(vm["cpus"]) // 1))))
+            if pin_count < host_cores:
+                cmd.extend(["--cpuset-cpus", f"0-{pin_count - 1}"])
         if vm.get("ram_mb") is not None:
             cmd.extend(["--memory", f"{vm['ram_mb']}m", "--memory-swap", f"{vm['ram_mb']}m"])
 
