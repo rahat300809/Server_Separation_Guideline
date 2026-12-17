@@ -226,26 +226,20 @@ async function refreshOverview() {
 
 function renderStats(h) {
   if (!h) return;
-  const cpuPct = Math.min(100, Math.round((h.load_1m / Math.max(1, h.cpu_cores)) * 100));
   document.getElementById('statCpu').textContent = `${h.load_1m} load`;
-  document.getElementById('statCpuMeta').textContent = `${h.cpu_cores} physical/vCPU cores available`;
-  document.getElementById('barCpu').style.width = `${cpuPct}%`;
+  document.getElementById('statCpuMeta').textContent = `${h.cpu_cores} cores available`;
 
-  const ramPct = Math.min(100, Math.round((h.ram_used_mb / Math.max(1, h.ram_total_mb)) * 100));
-  document.getElementById('statRam').textContent = `${(h.ram_available_mb / 1024).toFixed(1)} GB free`;
+  document.getElementById('statRam').textContent = `${(h.ram_available_mb / 1024).toFixed(1)} GB`;
   document.getElementById('statRamMeta').textContent =
-    `Used ${h.ram_used_mb} / ${h.ram_total_mb} MB` + (h.ram_allocated_mb ? ` · Capped ${h.ram_allocated_mb} MB` : ' · Full HW ready');
-  document.getElementById('barRam').style.width = `${ramPct}%`;
+    `${h.ram_used_mb} of ${h.ram_total_mb} MB used`;
 
-  const diskPct = Math.min(100, Math.round((h.disk_used_gb / Math.max(1, h.disk_total_gb)) * 100));
-  document.getElementById('statDisk').textContent = `${h.disk_free_gb} GB free`;
+  document.getElementById('statDisk').textContent = `${h.disk_free_gb} GB`;
   document.getElementById('statDiskMeta').textContent =
-    `Used ${h.disk_used_gb} / ${h.disk_total_gb} GB` + (h.disk_allocated_gb ? ` · Quotas ${h.disk_allocated_gb} GB` : ' · Shared SSD');
-  document.getElementById('barDisk').style.width = `${diskPct}%`;
+    `${h.disk_used_gb} of ${h.disk_total_gb} GB used`;
 
-  document.getElementById('statVms').textContent = `${h.vms_running} / ${h.vms_total} active`;
+  document.getElementById('statVms').textContent = `${h.vms_running} of ${h.vms_total}`;
   document.getElementById('statPortsMeta').textContent =
-    `${h.ports_allocated} dedicated ports reserved · Next: ${h.next_suggested_ports}`;
+    `${h.ports_allocated} dedicated ports assigned`;
 }
 
 function renderTable(vms) {
@@ -651,7 +645,9 @@ async function loadFilesDir(relPath, fallbackRoot = false) {
     }
 
     listEl.innerHTML = data.entries.map((item) => {
-      const icon = item.is_dir ? '📁' : '📄';
+      const icon = item.is_dir
+        ? '<svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M20 20a2 2 0 0 0 2-2V8a2 2 0 0 0-2-2h-7.9a2 2 0 0 1-1.69-.9L9.6 3.9A2 2 0 0 0 7.93 3H4a2 2 0 0 0-2 2v13a2 2 0 0 0 2 2Z"/></svg>'
+        : '<svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M15 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V7Z"/><path d="M14 2v4a2 2 0 0 0 2 2h4"/></svg>';
       const meta = item.is_dir ? 'Folder' : formatBytes(item.size);
       const clickAction = item.is_dir
         ? `loadFilesDir('${escapeHtml(item.path)}')`
